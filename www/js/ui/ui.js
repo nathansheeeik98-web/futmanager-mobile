@@ -26,8 +26,16 @@ if(saved){
   st.cup=saved.cup ?? st.cup;
   st.logs=saved.logs ?? st.logs;
   st.marketSeed=saved.marketSeed ?? st.marketSeed;
+  st.nextPlayerId=saved.nextPlayerId ?? st.nextPlayerId;
   (saved.teams||[]).forEach(x=>{const t=st.teams.find(t=>t.id===x.id); if(t){t.league=x.league;t.power=x.power;t.money=x.money;}});
-  (saved.players||[]).forEach(x=>{const p=st.players.find(p=>p.id===x.id); if(p){p.teamId=x.teamId;p.form=x.form;p.morale=x.morale;p.injured=!!x.injured;}});
+  (saved.players||[]).forEach(x=>{let p=st.players.find(p=>p.id===x.id);
+    if(!p){ st.players.push(x); return; }
+    p.teamId=x.teamId; p.form=x.form; p.morale=x.morale; p.injured=!!x.injured;
+    if(x.overall!=null) p.overall=x.overall; if(x.value!=null) p.value=x.value;
+    if(x.pos) p.pos=x.pos; if(x.name) p.name=x.name; if(x.age!=null) p.age=x.age;
+    if(x.potential!=null) p.potential=x.potential; if(x.squad) p.squad=x.squad;
+    if(x.contract!=null) p.contract=x.contract;
+  });
 }
 
 let deferredPrompt=null;
@@ -84,6 +92,12 @@ document.getElementById("posFilter").onchange=()=>{ renderMarket(); };
 
 document.getElementById("saveBtn").onclick=()=>{ click(); Save.save(); renderAll(); };
 document.getElementById("resetBtn").onclick=()=>{ if(confirm("Apagar save?")){ Save.clear(); location.reload(); } };
+
+// V6.1: Academy test buttons
+const genBtn=document.getElementById("genYouthBtn");
+if(genBtn) genBtn.onclick=()=>{ click(); if(!st.user.teamId){alert("Defina seu time na Home.");return;} Store.generateYouthForTeam(st.user.teamId, 5); st.logs.unshift("🌱 Chegaram 5 jovens na base!"); Save.save(); renderAll(); };
+const ageBtn=document.getElementById("ageUpBtn");
+if(ageBtn) ageBtn.onclick=()=>{ click(); Store.ageUpAllPlayers(); st.logs.unshift("📅 +1 ano para todos os jogadores"); Save.save(); renderAll(); };
 
 function teamById(id){ return st.teams.find(t=>t.id===id); }
 function teamName(id){ return teamById(id)?.name || id; }
@@ -190,6 +204,51 @@ function buy(pid){
   Save.save(); renderAll();
 }
 
+
+function renderAcademy(){
+  const el=document.getElementById("academy");
+  if(!el) return;
+  el.innerHTML="";
+  if(!st.user.teamId){ el.innerHTML=`<div class="muted">Defina seu time na Home.</div>`; return; }
+  const youths=st.players.filter(p=>p.teamId===st.user.teamId && (p.squad||"PRO")==="U17").sort((a,b)=>(b.potential-a.potential)||(b.overall-a.overall));
+  if(!youths.length){ el.innerHTML=`<div class="muted">Sem jogadores na base. (Na nova temporada chegam 3–5.)</div>`; return; }
+  let html=`<table><tr><th>Jogador</th><th>POS</th><th>Idade</th><th>OVR</th><th>POT</th><th></th><th></th></tr>`;
+  youths.forEach(p=>{
+    html+=`<tr>
+      <td>${p.name}</td>
+      <td><span class="pill">${p.pos}</span></td>
+      <td>${p.age||15}</td>
+      <td><b>${p.overall}</b></td>
+      <td>${p.potential}</td>
+      <td><button class="ghost" data-train="${p.id}">Treinar</button></td>
+      <td><button class="primary" data-promote="${p.id}">Promover</button></td>
+    </tr>`;
+  });
+  html+=`</table>`;
+  el.innerHTML=html;
+  el.querySelectorAll("button[data-train]").forEach(btn=>btn.onclick=()=>trainYouth(btn.getAttribute("data-train")));
+  el.querySelectorAll("button[data-promote]").forEach(btn=>btn.onclick=()=>promoteYouth(btn.getAttribute("data-promote")));
+}
+function trainYouth(pid){
+  const p=st.players.find(x=>x.id===pid);
+  if(!p) return;
+  const cap=p.potential||70;
+  const gain = (Math.random()<0.35?1:0) + (Math.random()<0.12?1:0);
+  const old=p.overall;
+  p.overall=Math.min(cap, p.overall + gain);
+  p.value=Math.max(p.value||50000, Math.round((p.overall/100)*(cap/100)*900000));
+  st.logs.unshift(`🏋️ Treino: ${p.name} ${old}→${p.overall}`);
+  Save.save(); renderAll();
+}
+function promoteYouth(pid){
+  const p=st.players.find(x=>x.id===pid);
+  if(!p) return;
+  if((p.age||15)<15){ alert("Muito novo pra subir."); return; }
+  p.squad="PRO";
+  st.logs.unshift(`⬆️ Promovido ao profissional: ${p.name}`);
+  Save.save(); renderAll();
+}
+
 function renderLog(){
   const el=document.getElementById("log");
   el.innerHTML="";
@@ -197,9 +256,57 @@ function renderLog(){
 }
 
 function renderAll(){
-  renderStatus(); renderResults(); renderTable(); renderCup(); renderMarket(); renderLog(); animateMatchHero();
+  renderStatus(); renderResults(); renderTable(); renderCup(); renderMarket(); renderAcademy(); renderLog(); animateMatchHero();
 }
 renderAll();
 });
 
 try{ if(window.__bootDone) window.__bootDone(); }catch(e){}
+
+// V6.2: Content Packs UI
+const MANIFEST_BASE="packs/base/manifest.json";
+function setPackUI(status, hint="", pct=0, prog=""){
+  const s=document.getElementById("packStatus"); if(s) s.textContent=status;
+  const h=document.getElementById("packHint"); if(h) h.textContent=hint;
+  const b=document.getElementById("packBar"); if(b) b.style.width=Math.max(0,Math.min(100,pct))+"%";
+  const p=document.getElementById("packProgress"); if(p) p.textContent=prog;
+}
+async function refreshPackStatus(){
+  const est=await Content.estimate(MANIFEST_BASE);
+  const installed=await Content.isPackInstalled(est.manifest.id);
+  if(installed){
+    setPackUI("INSTALADO ✅", `Tamanho do pack (manifest): ${est.pretty}`, 100, "Pronto.");
+  }else{
+    setPackUI("NÃO instalado", `Tamanho do pack (manifest): ${est.pretty}`, 0, "Clique em Instalar.");
+  }
+}
+const installBtn=document.getElementById("installBasePack");
+if(installBtn) installBtn.onclick=async()=>{
+  click();
+  setPackUI("Instalando…", "Baixando e salvando no cache…", 0, "");
+  try{
+    await Content.installPack(MANIFEST_BASE, ({done,total,doneBytes,totalBytes})=>{
+      const pct= total? (done/total)*100 : 0;
+      setPackUI("Instalando…", `Arquivos: ${done}/${total}`, pct, `${Content.bytes(doneBytes)} / ${Content.bytes(totalBytes)}`);
+    });
+    setPackUI("INSTALADO ✅", "Pode usar assets do pack (ficam cacheados).", 100, "Concluído.");
+    Save.save();
+  }catch(e){
+    console.error(e);
+    setPackUI("ERRO ❌", String(e.message||e), 0, "");
+  }
+};
+const uninstallBtn=document.getElementById("uninstallBasePack");
+if(uninstallBtn) uninstallBtn.onclick=async()=>{
+  click();
+  try{
+    const est=await Content.estimate(MANIFEST_BASE);
+    await Content.uninstallPack(est.manifest.id, MANIFEST_BASE);
+    setPackUI("Removido", "Pack removido do cache.", 0, "");
+    Save.save();
+    await refreshPackStatus();
+  }catch(e){
+    setPackUI("ERRO ❌", String(e.message||e), 0, "");
+  }
+};
+setTimeout(()=>{ try{ refreshPackStatus(); }catch(e){} }, 700);

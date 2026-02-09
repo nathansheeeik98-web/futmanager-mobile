@@ -1,0 +1,28 @@
+{
+  "id": "base",
+  "name": "Pacote Base (demo)",
+  "version": "1.0.0",
+  "description": "Assets de exemplo (HD + sons). Estrutura pronta para packs enormes (400MB+).",
+  "files": [
+    {
+      "url": "packs/base/assets/click.wav",
+      "size": 8864
+    },
+    {
+      "url": "packs/base/assets/crowd.wav",
+      "size": 88244
+    },
+    {
+      "url": "packs/base/assets/stadium_01.jpg",
+      "size": 51273
+    },
+    {
+      "url": "packs/base/assets/stadium_02.jpg",
+      "size": 51382
+    },
+    {
+      "url": "packs/base/assets/ui_bg.jpg",
+      "size": 50787
+    }
+  ]
+}

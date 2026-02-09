@@ -3,6 +3,9 @@ let state=null;
 async function load(){
   const res=await fetch("js/data/data.json");
   state=await res.json();
+  // V6.1: base
+  state.nextPlayerId = state.nextPlayerId || (Math.max(...state.players.map(p=>parseInt(String(p.id).replace(/\D/g,''))||0)) + 1);
+  state.players.forEach(p=>{ if(!p.squad) p.squad='PRO'; if(p.age==null) p.age = (p.squad==='PRO'? 22:16); if(p.potential==null) p.potential = Math.min(99,(p.overall||60)+Math.round(Math.random()*18)); });
   state.roundA=1; state.roundB=1;
   state.user={teamId:null,tactic:"normal"};
   state.lastResults=[]; state.logs=[];
@@ -12,6 +15,9 @@ async function load(){
   state.standingsA=initStandings(getTeams("A"));
   state.standingsB=initStandings(getTeams("B"));
   state.cup=null;
+  // V6.1: Youth intake at season start
+  youthIntakeAllTeams();
+  ageUpAllPlayers();
   return state;
 }
 function get(){return state;}
@@ -41,6 +47,9 @@ function newSeason(){
   state.standingsA=initStandings(getTeams("A"));
   state.standingsB=initStandings(getTeams("B"));
   state.cup=null;
+  // V6.1: Youth intake at season start
+  youthIntakeAllTeams();
+  ageUpAllPlayers();
   state.teams.forEach(t=>{const d=Math.round((Math.random()*5)-2); t.power=Math.max(55,Math.min(93,t.power+d));});
   state.players.forEach(p=>{
     p.form=Math.max(35,Math.min(95,(p.form||60)+Math.round((Math.random()*12)-6)));
@@ -49,5 +58,42 @@ function newSeason(){
   });
   state.logs.unshift("🆕 Nova temporada! 4 sobem/4 descem • Temporada "+state.season);
 }
-return {load,get,getTeams,newSeason};
+
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function youthName(){
+  const first=["João","Pedro","Lucas","Mateus","Gustavo","Rafael","Enzo","Diego","Bruno","Caio","Vitor","Henrique","Arthur","Gabriel","Felipe","Igor","Vinícius","Daniel","Eduardo","Thiago"];
+  const last=["Silva","Santos","Souza","Oliveira","Lima","Pereira","Ferreira","Almeida","Costa","Ribeiro","Carvalho","Gomes","Martins","Araújo","Barbosa","Rocha","Melo","Cardoso","Nascimento","Teixeira"];
+  return pick(first)+" "+pick(last);
+}
+function generateYouthForTeam(teamId, count=4){
+  const st=state;
+  const posPool=["GOL","ZAG","LAT","VOL","MEI","PON","ATA"];
+  for(let i=0;i<count;i++){
+    const id="Y"+(st.nextPlayerId++);
+    const pos=pick(posPool);
+    const age=14+Math.floor(Math.random()*3);
+    const overall=38+Math.floor(Math.random()*20);
+    const potential=Math.min(95, overall + 20 + Math.floor(Math.random()*20));
+    const value=Math.max(50000, Math.round((overall/100)*(potential/100)*800000));
+    st.players.push({
+      id, teamId, name:youthName(), pos,
+      overall, potential, value,
+      form: 55+Math.floor(Math.random()*10),
+      morale: 55+Math.floor(Math.random()*10),
+      injured:false,
+      age,
+      squad:"U17",
+      contract:{ years:3, salary: 5000, clause: 0 }
+    });
+  }
+}
+function youthIntakeAllTeams(){
+  const teams=state.teams.map(t=>t.id);
+  teams.forEach(tid=>generateYouthForTeam(tid, 3+Math.floor(Math.random()*3)));
+}
+function ageUpAllPlayers(){
+  state.players.forEach(p=>{ p.age = (p.age||18)+1; });
+}
+
+return {load,get,getTeams,newSeason,generateYouthForTeam,youthIntakeAllTeams,ageUpAllPlayers};
 })();
