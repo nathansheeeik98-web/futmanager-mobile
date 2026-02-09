@@ -1,0 +1,121 @@
+<!DOCTYPE html><html lang="pt-br"><head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>FutManager • Mobile</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2b60ff">
+<link rel="stylesheet" href="css/fm-ui.css"/>
+
+<link rel="preload" href="js/data/data.json" as="fetch" crossorigin>
+<link rel="preload" href="js/core/store.js" as="script">
+<link rel="preload" href="js/core/sim.js" as="script">
+<link rel="preload" href="js/core/cup.js" as="script">
+<link rel="preload" href="js/core/save.js" as="script">
+<link rel="preload" href="js/ui/ui.js" as="script">
+
+<style>
+#bootSplash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0b1220;z-index:9999;color:#fff;font-family:system-ui,-apple-system,Arial}
+#bootSplash .logo{width:92px;height:92px;border-radius:999px;background:#2b60ff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:30px;border:3px solid rgba(255,255,255,.75);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+#bootSplash .t{margin-top:14px;font-weight:900;letter-spacing:.3px}
+#bootSplash .p{margin-top:10px;opacity:.8;font-size:12px}
+#bootBar{width:min(320px,82vw);height:10px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden;margin-top:14px}
+#bootBar>div{height:100%;width:0%;background:#2b60ff;transition:width .2s ease}
+</style>
+
+</head><body>
+<header class="topbar"><div class="brand">⚽ FutManager Grandão</div>
+<div class="sub">Passo 4 • Mobile PWA • Offline • Instale no celular</div></header>
+
+<nav class="tabs">
+<button data-tab="home" class="active">Home</button>
+<button data-tab="match">Jogo</button>
+<button data-tab="table">Tabela</button>
+<button data-tab="cup">Copa</button>
+<button data-tab="market">Mercado</button>
+<button data-tab="log">Log</button>
+</nav>
+
+<main class="wrap">
+<section id="tab-home" class="card">
+<h2>Início</h2>
+<div class="row">
+<label class="field"><span>Seu time</span><select id="teamSelect"></select></label>
+<button id="startBtn" class="primary">Iniciar</button>
+</div>
+<div id="status" class="grid2"></div>
+<div class="row">
+<label class="field"><span>Tática</span>
+<select id="tacticSelect">
+<option value="defensivo">Defensivo</option>
+<option value="normal" selected>Normal</option>
+<option value="ofensivo">Ofensivo</option>
+</select></label>
+<button id="installBtn" class="ghost" style="display:none">Instalar App</button>
+</div>
+<div class="muted small">Se não aparecer: Chrome → ⋮ → <b>Adicionar à tela inicial</b>.</div>
+</section>
+
+<section id="tab-match" class="card hidden">
+<h2>Partida</h2>
+<div id="matchHero" class="match-hero">
+<div class="mh-top">
+  <div class="mh-team">
+    <img id="mhHomeBadge" class="mh-badge" src="" alt="">
+    <div><div id="mhHomeName" class="mh-name">—</div><div class="mh-sub">Casa</div></div>
+  </div>
+  <div class="mh-score"><div id="mhScore" class="mh-score-num">0 : 0</div><div id="mhMinute" class="mh-minute">00'</div></div>
+  <div class="mh-team right">
+    <div><div id="mhAwayName" class="mh-name">—</div><div class="mh-sub">Fora</div></div>
+    <img id="mhAwayBadge" class="mh-badge" src="" alt="">
+  </div>
+</div>
+<div id="mhEvent" class="mh-event">Pronto pra jogar.</div>
+</div>
+
+<div class="row">
+<button id="playRoundA" class="primary">Rodada Série A</button>
+<button id="playRoundB" class="ghost">Rodada Série B</button>
+<button id="playCup" class="ghost">Copa</button>
+</div>
+<h3>Últimos resultados</h3><div id="results"></div>
+</section>
+
+<section id="tab-table" class="card hidden">
+<h2>Tabela</h2>
+<div class="row">
+<button id="showA" class="primary">Série A</button>
+<button id="showB" class="ghost">Série B</button>
+<button id="endSeasonBtn" class="danger">Nova Temporada</button>
+</div>
+<div class="muted small">Nova temporada: 4 sobem / 4 descem</div>
+<div id="table"></div>
+</section>
+
+<section id="tab-cup" class="card hidden"><h2>Copa</h2><div id="cup"></div></section>
+
+<section id="tab-market" class="card hidden">
+<h2>Mercado</h2>
+<div class="row">
+<label class="field"><span>Posição</span>
+<select id="posFilter">
+<option value="ALL">Todas</option><option>GK</option><option>RB</option><option>LB</option><option>CB</option>
+<option>DM</option><option>CM</option><option>AM</option><option>RW</option><option>LW</option><option>ST</option>
+</select></label>
+<button id="refreshMarket" class="ghost">Atualizar</button>
+</div>
+<div id="market"></div>
+</section>
+
+<section id="tab-log" class="card hidden">
+<h2>Log</h2><div id="log"></div>
+<div class="row"><button id="saveBtn" class="ghost">Salvar</button><button id="resetBtn" class="danger">Reset</button></div>
+</section>
+</main>
+
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js");}</script>
+<script defer src="js/core/native.js"></script>
+<script defer src="js/core/store.js"></script>
+<script defer src="js/core/sim.js"></script>
+<script defer src="js/core/cup.js"></script>
+<script defer src="js/core/save.js"></script>
+<script defer src="js/ui/ui.js"></script>
+</body></html>

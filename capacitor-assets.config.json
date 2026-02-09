@@ -1,0 +1,16 @@
+{
+  "android": {
+    "path": "android"
+  },
+  "ios": {
+    "path": "ios"
+  },
+  "icon": {
+    "source": "assets-src/icon.png"
+  },
+  "splash": {
+    "source": "assets-src/splash.png",
+    "backgroundColor": "#0b1220",
+    "androidScaleType": "CENTER_CROP"
+  }
+}
